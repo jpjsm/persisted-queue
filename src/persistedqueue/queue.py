@@ -201,6 +201,74 @@ class Queue:
 
             self._bus._connection.commit()
 
+    def fail(self, message: Message) -> None:
+        """
+        Mark a claimed message as failed.
+
+        If retries remain, the message returns to PENDING.
+
+        If retries are exhausted, the message transitions
+        to DEAD.
+        """
+
+        self._bus._ensure_open()
+
+        with self._bus._lock:
+            row = self._bus._connection.execute(
+                """
+                SELECT
+                    state,
+                    retry_count
+                FROM envelopes
+                WHERE
+                    queue_name = ?
+                    AND message_id = ?
+                """,
+                (
+                    self.name,
+                    message.id,
+                ),
+            ).fetchone()
+
+            if row is None:
+                raise MessageNotFoundError(f"Message {message.id} not found.")
+
+            state, retry_count = row
+
+            if state != "CLAIMED":
+                raise InvalidStateError(f"Cannot fail message in state '{state}'.")
+
+            retry_count += 1
+
+            if retry_count >= self.max_retries:
+                new_state = "DEAD"
+                finished_at = datetime.now(UTC).isoformat()
+            else:
+                new_state = "PENDING"
+                finished_at = None
+
+            self._bus._connection.execute(
+                """
+                UPDATE envelopes
+                SET
+                    state = ?,
+                    retry_count = ?,
+                    finished_at = ?
+                WHERE
+                    queue_name = ?
+                    AND message_id = ?
+                """,
+                (
+                    new_state,
+                    retry_count,
+                    finished_at,
+                    self.name,
+                    message.id,
+                ),
+            )
+
+            self._bus._connection.commit()
+
     def __repr__(self) -> str:
         return (
             f"Queue("
