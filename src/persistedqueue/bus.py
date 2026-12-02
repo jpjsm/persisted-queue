@@ -1,3 +1,5 @@
+# bus.py
+
 from __future__ import annotations
 
 import sqlite3
@@ -8,9 +10,62 @@ from .exceptions import (
     QueueAlreadyExistsError,
     QueueClosedError,
     QueueNotFoundError,
+    TransactionError,
 )
 from .queue import Queue
 from .schema import SCHEMA
+
+
+class _Transaction:
+    """
+    Internal transaction context manager.
+
+    Example:
+
+        with bus.transaction():
+            ...
+    """
+
+    def __init__(self, bus):
+        self._bus = bus
+
+    def __enter__(self):
+        self._bus._lock.acquire()
+
+        try:
+            if self._bus._closed:
+                raise QueueClosedError("MessageBus is closed.")
+
+            if self._bus._in_transaction:
+                raise TransactionError("Nested transactions are not allowed.")
+
+            self._bus._connection.execute("BEGIN")
+
+            self._bus._in_transaction = True
+
+            return self
+
+        except Exception:
+            self._bus._lock.release()
+            raise
+
+    def __exit__(
+        self,
+        exc_type,
+        exc,
+        tb,
+    ):
+        try:
+            if exc_type is None:
+                self._bus._connection.commit()
+            else:
+                self._bus._connection.rollback()
+
+        finally:
+            self._bus._in_transaction = False
+            self._bus._lock.release()
+
+        return False
 
 
 class MessageBus:
@@ -26,6 +81,8 @@ class MessageBus:
 
     def __init__(self, database: str | Path):
         self._closed = False
+        self._in_transaction = False
+
         self._lock = RLock()
 
         self._connection = sqlite3.connect(
@@ -86,7 +143,11 @@ class MessageBus:
                 ),
             )
 
-            self._connection.commit()
+            # Phase 5:
+            # queue creation participates
+            # in active transactions.
+            if not self._in_transaction:
+                self._connection.commit()
 
         return Queue(
             bus=self,
@@ -95,7 +156,10 @@ class MessageBus:
             claim_timeout=claim_timeout,
         )
 
-    def get_queue(self, name: str) -> Queue:
+    def get_queue(
+        self,
+        name: str,
+    ) -> Queue:
         self._ensure_open()
 
         row = self._connection.execute(
@@ -138,8 +202,17 @@ class MessageBus:
                 max_retries=max_retries,
                 claim_timeout=claim_timeout,
             )
-            for name, max_retries, claim_timeout in rows
+            for (
+                name,
+                max_retries,
+                claim_timeout,
+            ) in rows
         ]
+
+    def transaction(self):
+        self._ensure_open()
+
+        return _Transaction(self)
 
     def close(self) -> None:
         if self._closed:
@@ -150,6 +223,7 @@ class MessageBus:
 
     def __enter__(self) -> "MessageBus":
         self._ensure_open()
+
         return self
 
     def __exit__(

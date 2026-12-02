@@ -34,5 +34,5 @@ class OwnershipError(PersistedQueueError):
     pass
 
 
-# class TransactionError(PersistedQueueError):
-#     pass
+class TransactionError(PersistedQueueError):
+    pass

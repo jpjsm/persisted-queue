@@ -86,7 +86,19 @@ class Queue:
                     (envelope_id,),
                 )
 
-        self._bus._connection.commit()
+        self._commit_if_needed()
+
+    def _commit_if_needed(self) -> None:
+        """
+        Commit immediately when no application transaction
+        is active.
+
+        When inside a bus.transaction() block, commit/rollback
+        is controlled by the transaction manager.
+        """
+
+        if not self._bus._in_transaction:
+            self._bus._connection.commit()
 
     def post(self, payload) -> Message:
         """
@@ -133,7 +145,7 @@ class Queue:
                 ),
             )
 
-            self._bus._connection.commit()
+            self._commit_if_needed()
 
         return Message(
             id=message_id,
@@ -215,7 +227,7 @@ class Queue:
                 ),
             )
 
-            self._bus._connection.commit()
+            self._commit_if_needed()
 
         return Message(
             id=message_id,
@@ -256,14 +268,14 @@ class Queue:
 
             state, claimed_by = row
 
+            if state != "CLAIMED":
+                raise InvalidStateError(f"Cannot complete message in state '{state}'.")
+
             if claimed_by != worker:
                 raise OwnershipError(
                     f"Message {message.id} is owned by "
                     f"'{claimed_by}', not '{worker}'."
                 )
-
-            if state != "CLAIMED":
-                raise InvalidStateError(f"Cannot complete message in state '{state}'.")
 
             self._bus._connection.execute(
                 """
@@ -282,7 +294,7 @@ class Queue:
                 ),
             )
 
-            self._bus._connection.commit()
+            self._commit_if_needed()
 
     def fail(
         self,
@@ -323,14 +335,14 @@ class Queue:
 
             state, retry_count, claimed_by = row
 
+            if state != "CLAIMED":
+                raise InvalidStateError(f"Cannot fail message in state '{state}'.")
+
             if claimed_by != worker:
                 raise OwnershipError(
                     f"Message {message.id} is owned by "
                     f"'{claimed_by}', not '{worker}'."
                 )
-
-            if state != "CLAIMED":
-                raise InvalidStateError(f"Cannot fail message in state '{state}'.")
 
             retry_count += 1
 
@@ -378,7 +390,7 @@ class Queue:
                     ),
                 )
 
-            self._bus._connection.commit()
+            self._commit_if_needed()
 
     def __repr__(self) -> str:
         return (
