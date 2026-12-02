@@ -1,4 +1,4 @@
-from duplicate_finder.contracts import ScanRequest
+from duplicate_finder.contracts import ScanResult
 from duplicate_finder.serialization import (
     to_payload,
     from_payload,
@@ -6,13 +6,13 @@ from duplicate_finder.serialization import (
 
 
 def test_contracts_round_trip():
-    original = ScanRequest(path="/data/movie.mkv")
+    original = ScanResult(path="/data/movie.mkv")
 
     payload = to_payload(original)
 
     restored = from_payload(
         payload,
-        ScanRequest,
+        ScanResult,
     )
 
     assert restored == original

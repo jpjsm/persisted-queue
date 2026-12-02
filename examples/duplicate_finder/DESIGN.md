@@ -15,6 +15,47 @@ PersistedQueue coordinates work.
 
 SQLite stores knowledge.
 
+### Example Assumptions
+
+The purpose of this project is to demonstrate the PersistedQueue
+workflow rather than solve every aspect of file lifecycle
+management.
+
+For the lifetime of the example:
+
+- A path uniquely identifies a file.
+- Files are assumed to be immutable after discovery.
+- Existing fingerprint data is considered valid for an existing
+  path.
+
+As a consequence, the system does not attempt to detect file
+replacement, file modification, renames, or other filesystem
+change events.
+
+### Filesystem Assumptions
+
+The scanner implementation treats objects identified by:
+
+    path.is_file()
+
+as processable files.
+
+For the purposes of this example, no distinction is made between
+regular files and filesystem-specific objects that may also be
+reported as files by the underlying platform.
+
+The design intentionally ignores concerns such as:
+
+- symbolic links
+- hard links
+- junctions
+- named pipes
+- sockets
+- device files
+
+The objective is to demonstrate the PersistedQueue workflow rather
+than provide a complete filesystem abstraction layer.
+
 ## High-Level Flow
 
 ```text
@@ -41,7 +82,7 @@ Discover files from one or more root folders.
 Output:
 
 ```python
-ScanRequest
+ScanResult
 ```
 
 Responsibility:
@@ -57,7 +98,7 @@ File discovery only.
 Consume:
 
 ```python
-ScanRequest
+ScanResult
 ```
 
 Produce:

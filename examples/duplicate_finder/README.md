@@ -32,6 +32,49 @@ Therefore:
 
 Most files should never be hashed.
 
+### Example Assumptions
+
+This example is intended to demonstrate PersistedQueue rather than
+provide a production-ready file cataloging system.
+
+For the lifetime of the example:
+
+- A path uniquely identifies a file.
+- Files are assumed not to change after discovery.
+- If a path has previously been fingerprinted, the fingerprint is
+  considered valid.
+
+Real-world systems may use additional mechanisms such as file
+metadata signatures, filesystem change journals, or content
+verification to detect file modifications. Those concerns are
+intentionally omitted to keep the example focused on PersistedQueue.
+
+### Filesystem Assumptions
+
+This example treats objects returned by:
+
+    path.is_file()
+
+as regular files suitable for processing.
+
+The implementation intentionally ignores filesystem-specific
+edge cases such as:
+
+- symbolic links
+- hard links
+- junctions
+- named pipes
+- sockets
+- device files
+- other filesystem objects that may appear file-like
+
+These concerns are omitted to keep the example focused on
+PersistedQueue concepts.
+
+Production systems should explicitly evaluate and handle these
+cases according to their platform requirements and data integrity
+needs.
+
 ## Architecture
 
 ```text
@@ -87,10 +130,10 @@ All persistent knowledge lives in SQLite tables.
 
 ## Application Contracts
 
-### ScanRequest
+### ScanResult
 
 ```python
-ScanRequest(path)
+ScanResult(path)
 ```
 
 Represents a file requiring fingerprint generation.

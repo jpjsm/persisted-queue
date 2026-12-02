@@ -2,7 +2,7 @@ from dataclasses import dataclass
 
 
 @dataclass(frozen=True)
-class ScanRequest:
+class ScanResult:
     path: str
 
 

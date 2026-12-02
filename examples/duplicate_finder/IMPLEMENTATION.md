@@ -10,6 +10,41 @@ Build an incremental duplicate-discovery system that scales to:
 
 while minimizing SHA256 operations.
 
+### Example Assumptions
+
+To keep the implementation focused on PersistedQueue concepts,
+the example intentionally adopts the following assumptions:
+
+- A path uniquely identifies a file.
+- Files do not change after they are discovered.
+- A previously fingerprinted path is considered already known.
+
+The implementation does not perform file change detection,
+metadata signature validation, rename tracking, or content
+reverification.
+
+### Filesystem Assumptions
+
+To keep the implementation focused on PersistedQueue usage, the
+scanner accepts the result of:
+
+    path.is_file()
+
+without additional filesystem analysis.
+
+The example does not attempt to detect or specially handle:
+
+- symbolic links
+- hard links
+- junctions
+- named pipes
+- sockets
+- device files
+
+Real-world applications should determine whether such filesystem
+objects should be processed, skipped, dereferenced, or handled by
+specialized logic.
+
 ## Phase 1
 
 ### Project Bootstrap
@@ -31,7 +66,7 @@ bootstrap.py
 Contracts:
 
 ```python
-ScanRequest
+ScanResult
 FingerprintResult
 HashRequest
 ```
@@ -61,7 +96,7 @@ Deliver:
 Output:
 
 ```python
-ScanRequest
+ScanResult
 ```
 
 Queue:
@@ -75,11 +110,10 @@ PersistedQueue(path)
 - test_scanner_discovers_files()
 - test_scanner_discovers_nested_files()
 - test_scanner_posts_scan_requests()
-- test_scanner_does_not_duplicate_existing_work()
 
 #### Definition of Done
 
-- All discovered files result in ScanRequest messages.
+- All discovered files result in ScanResult messages.
 - All acceptance tests pass.
 
 ---
@@ -96,7 +130,7 @@ Deliver:
 Input:
 
 ```python
-ScanRequest
+ScanResult
 ```
 
 Output:
