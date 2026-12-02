@@ -30,8 +30,8 @@ class InvalidStateError(PersistedQueueError):
     pass
 
 
-# class OwnershipError(PersistedQueueError):
-#     pass
+class OwnershipError(PersistedQueueError):
+    pass
 
 
 # class TransactionError(PersistedQueueError):

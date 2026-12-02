@@ -35,7 +35,7 @@ def test_post_empty_payload(queue):
 def test_empty_payload_survives_round_trip(queue):
     posted = queue.post(b"")
 
-    claimed = queue.claim()
+    claimed = queue.claim(worker="worker-1")
 
     assert claimed is not None
     assert claimed.id == posted.id
@@ -150,13 +150,13 @@ def test_post_preserves_binary_payload(
 
 
 def test_claim_empty_queue_returns_none(queue):
-    assert queue.claim() is None
+    assert queue.claim(worker="worker-1") is None
 
 
 def test_claim_returns_message(queue):
     queue.post(b"payload")
 
-    message = queue.claim()
+    message = queue.claim(worker="worker-1")
 
     assert isinstance(message, Message)
 
@@ -166,7 +166,7 @@ def test_claim_returns_first_posted_message(queue):
 
     queue.post(b"second")
 
-    claimed = queue.claim()
+    claimed = queue.claim(worker="worker-1")
 
     assert claimed.id == first.id
 
@@ -176,13 +176,13 @@ def test_claim_returns_fifo_order(queue):
     m2 = queue.post(b"two")
     m3 = queue.post(b"three")
 
-    c1 = queue.claim()
-    queue.complete(c1)
+    c1 = queue.claim(worker="worker-1")
+    queue.complete(worker="worker-1", message=c1)
 
-    c2 = queue.claim()
-    queue.complete(c2)
+    c2 = queue.claim(worker="worker-1")
+    queue.complete(worker="worker-1", message=c2)
 
-    c3 = queue.claim()
+    c3 = queue.claim(worker="worker-1")
 
     assert c1.id == m1.id
     assert c2.id == m2.id
@@ -194,11 +194,11 @@ def test_claim_only_returns_pending_messages(
 ):
     posted = queue.post(b"payload")
 
-    first_claim = queue.claim()
+    first_claim = queue.claim(worker="worker-1")
 
     assert first_claim.id == posted.id
 
-    second_claim = queue.claim()
+    second_claim = queue.claim(worker="worker-1")
 
     assert second_claim is None
 
@@ -208,7 +208,7 @@ def test_claim_preserves_payload(queue):
 
     queue.post(payload)
 
-    claimed = queue.claim()
+    claimed = queue.claim(worker="worker-1")
 
     assert claimed.payload == payload
 
@@ -221,9 +221,9 @@ def test_claim_preserves_payload(queue):
 def test_complete_claimed_message(queue):
     queue.post(b"payload")
 
-    message = queue.claim()
+    message = queue.claim(worker="worker-1")
 
-    queue.complete(message)
+    queue.complete(worker="worker-1", message=message)
 
 
 def test_completed_message_is_not_claimable_again(
@@ -231,11 +231,11 @@ def test_completed_message_is_not_claimable_again(
 ):
     queue.post(b"payload")
 
-    claimed = queue.claim()
+    claimed = queue.claim(worker="worker-1")
 
-    queue.complete(claimed)
+    queue.complete(worker="worker-1", message=claimed)
 
-    assert queue.claim() is None
+    assert queue.claim(worker="worker-1") is None
 
 
 def test_complete_unknown_message_raises(
@@ -248,7 +248,7 @@ def test_complete_unknown_message_raises(
     )
 
     with pytest.raises(MessageNotFoundError):
-        queue.complete(fake)
+        queue.complete(worker="worker-1", message=fake)
 
 
 def test_complete_pending_message_raises(
@@ -257,7 +257,7 @@ def test_complete_pending_message_raises(
     message = queue.post(b"payload")
 
     with pytest.raises(InvalidStateError):
-        queue.complete(message)
+        queue.complete(worker="worker-1", message=message)
 
 
 def test_complete_same_message_twice_raises(
@@ -265,12 +265,12 @@ def test_complete_same_message_twice_raises(
 ):
     queue.post(b"payload")
 
-    message = queue.claim()
+    message = queue.claim(worker="worker-1")
 
-    queue.complete(message)
+    queue.complete(worker="worker-1", message=message)
 
     with pytest.raises(InvalidStateError):
-        queue.complete(message)
+        queue.complete(worker="worker-1", message=message)
 
 
 # ============================================================
@@ -283,13 +283,13 @@ def test_post_claim_complete_flow(
 ):
     posted = queue.post(b"payload")
 
-    claimed = queue.claim()
+    claimed = queue.claim(worker="worker-1")
 
     assert claimed.id == posted.id
 
-    queue.complete(claimed)
+    queue.complete(worker="worker-1", message=claimed)
 
-    assert queue.claim() is None
+    assert queue.claim(worker="worker-1") is None
 
 
 def test_multiple_messages_end_to_end(
@@ -305,14 +305,14 @@ def test_multiple_messages_end_to_end(
     claimed_ids = []
 
     while True:
-        message = queue.claim()
+        message = queue.claim(worker="worker-1")
 
         if message is None:
             break
 
         claimed_ids.append(message.id)
 
-        queue.complete(message)
+        queue.complete(worker="worker-1", message=message)
 
     assert claimed_ids == ids
 
@@ -336,7 +336,7 @@ def test_messages_survive_bus_restart(
 
     queue = bus.get_queue("scan")
 
-    claimed = queue.claim()
+    claimed = queue.claim(worker="worker-1")
 
     assert isinstance(claimed, Message)
     assert claimed.id == posted.id
@@ -354,10 +354,10 @@ def test_completed_messages_do_not_survive_as_pending(
 
     queue.post(b"payload")
 
-    message = queue.claim()
+    message = queue.claim(worker="worker-1")
 
     if message is not None:
-        queue.complete(message)
+        queue.complete(worker="worker-1", message=message)
 
     bus.close()
 
@@ -365,6 +365,6 @@ def test_completed_messages_do_not_survive_as_pending(
 
     queue = bus.get_queue("scan")
 
-    message = queue.claim()
+    message = queue.claim(worker="worker-1")
 
     assert message is None
