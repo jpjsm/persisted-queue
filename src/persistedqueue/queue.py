@@ -1,0 +1,211 @@
+# queue.py
+
+from __future__ import annotations
+
+from datetime import UTC, datetime
+from typing import TYPE_CHECKING
+
+from .exceptions import (
+    InvalidStateError,
+    MessageNotFoundError,
+)
+from .message import Message
+
+if TYPE_CHECKING:
+    from .bus import MessageBus
+
+
+class Queue:
+    """
+    Represents a persisted queue.
+
+    A Queue is the primary operational interface used by
+    applications to post, claim, and complete messages.
+
+    Instances are created by MessageBus and should not be
+    instantiated directly by application code.
+    """
+
+    @staticmethod
+    def _normalize_payload(payload) -> bytes:
+        try:
+            return bytes(memoryview(payload))
+        except TypeError as exc:
+            raise TypeError("payload must support the buffer protocol") from exc
+
+    def __init__(
+        self,
+        bus: MessageBus,
+        name: str,
+        max_retries: int,
+        claim_timeout: int,
+    ) -> None:
+        self._bus = bus
+
+        self.name = name
+        self.max_retries = max_retries
+        self.claim_timeout = claim_timeout
+
+    def post(self, payload) -> Message:
+        """
+        Persist a new message into the queue.
+        """
+
+        self._bus._ensure_open()
+
+        payload = self._normalize_payload(payload)
+
+        created_at = datetime.now(UTC)
+
+        with self._bus._lock:
+            cursor = self._bus._connection.execute(
+                """
+                INSERT INTO messages
+                (
+                    payload,
+                    created_at
+                )
+                VALUES (?, ?)
+                """,
+                (
+                    payload,
+                    created_at.isoformat(),
+                ),
+            )
+
+            message_id = cursor.lastrowid
+
+            self._bus._connection.execute(
+                """
+                INSERT INTO envelopes
+                (
+                    queue_name,
+                    message_id,
+                    state
+                )
+                VALUES (?, ?, 'PENDING')
+                """,
+                (
+                    self.name,
+                    message_id,
+                ),
+            )
+
+            self._bus._connection.commit()
+
+        return Message(
+            id=message_id,
+            payload=payload,
+            created_at=created_at,
+        )
+
+    def claim(self) -> Message | None:
+        """
+        Claim the oldest pending message.
+        """
+
+        self._bus._ensure_open()
+
+        with self._bus._lock:
+            row = self._bus._connection.execute(
+                """
+                SELECT
+                    m.id,
+                    m.payload,
+                    m.created_at
+                FROM envelopes e
+                INNER JOIN messages m
+                    ON m.id = e.message_id
+                WHERE
+                    e.queue_name = ?
+                    AND e.state = 'PENDING'
+                ORDER BY e.id
+                LIMIT 1
+                """,
+                (self.name,),
+            ).fetchone()
+
+            if row is None:
+                return None
+
+            message_id, payload, created_at = row
+
+            self._bus._connection.execute(
+                """
+                UPDATE envelopes
+                SET state = 'CLAIMED'
+                WHERE
+                    queue_name = ?
+                    AND message_id = ?
+                """,
+                (
+                    self.name,
+                    message_id,
+                ),
+            )
+
+            self._bus._connection.commit()
+
+        return Message(
+            id=message_id,
+            payload=payload,
+            created_at=datetime.fromisoformat(created_at),
+        )
+
+    def complete(self, message: Message) -> None:
+        """
+        Mark a claimed message as completed.
+        """
+
+        self._bus._ensure_open()
+
+        with self._bus._lock:
+            row = self._bus._connection.execute(
+                """
+                SELECT state
+                FROM envelopes
+                WHERE
+                    queue_name = ?
+                    AND message_id = ?
+                """,
+                (
+                    self.name,
+                    message.id,
+                ),
+            ).fetchone()
+
+            if row is None:
+                raise MessageNotFoundError(f"Message {message.id} not found.")
+
+            state = row[0]
+
+            if state != "CLAIMED":
+                raise InvalidStateError(f"Cannot complete message in state '{state}'.")
+
+            self._bus._connection.execute(
+                """
+                UPDATE envelopes
+                SET
+                    state = 'COMPLETED',
+                    finished_at = ?
+                WHERE
+                    queue_name = ?
+                    AND message_id = ?
+                """,
+                (
+                    datetime.now(UTC).isoformat(),
+                    self.name,
+                    message.id,
+                ),
+            )
+
+            self._bus._connection.commit()
+
+    def __repr__(self) -> str:
+        return (
+            f"Queue("
+            f"name={self.name!r}, "
+            f"max_retries={self.max_retries}, "
+            f"claim_timeout={self.claim_timeout}"
+            f")"
+        )

@@ -15,6 +15,8 @@ Everything in the design should support that goal.
 
 Whenever multiple implementations are possible, the more boring implementation wins.
 
+PersistedQueue treats payloads as opaque bytes and performs no serialization, deserialization, content inspection, deduplication, or schema validation.
+
 ---
 
 # Core Concepts
