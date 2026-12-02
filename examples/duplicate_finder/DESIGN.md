@@ -175,7 +175,7 @@ It only queries persisted results.
 ```sql
 CREATE TABLE content_identification
 (
-    path_id TEXT PRIMARY KEY,
+    file_id TEXT PRIMARY KEY,
     path TEXT NOT NULL,
     fingerprint BLOB NOT NULL,
     content_hash BLOB
@@ -188,7 +188,7 @@ Indexes:
 CREATE INDEX idx_fingerprint_pathid
 ON content_identification(
     fingerprint,
-    path_id
+    file_id
 );
 ```
 
@@ -196,7 +196,7 @@ ON content_identification(
 CREATE INDEX idx_hash_pathid
 ON content_identification(
     content_hash,
-    path_id
+    file_id
 );
 ```
 
@@ -242,7 +242,7 @@ Example query:
 
 ```sql
 SELECT
-    path_id,
+    file_id,
     path
 FROM content_identification
 WHERE

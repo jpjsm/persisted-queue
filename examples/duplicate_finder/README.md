@@ -142,7 +142,7 @@ Represents a file requiring fingerprint generation.
 
 ```python
 FingerprintResult(
-    path_id,
+    file_id,
     path,
     fingerprint,
 )
@@ -154,7 +154,7 @@ Represents a generated content fingerprint.
 
 ```python
 HashRequest(
-    path_id,
+    file_id,
     path,
 )
 ```

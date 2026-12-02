@@ -4,7 +4,7 @@ import sqlite3
 SCHEMA = """
 CREATE TABLE IF NOT EXISTS content_identification
 (
-    path_id TEXT PRIMARY KEY,
+    file_id TEXT PRIMARY KEY,
     path TEXT NOT NULL,
     fingerprint BLOB NOT NULL,
     content_hash BLOB
@@ -13,13 +13,13 @@ CREATE TABLE IF NOT EXISTS content_identification
 CREATE INDEX IF NOT EXISTS idx_fingerprint_pathid
 ON content_identification(
     fingerprint,
-    path_id
+    file_id
 );
 
 CREATE INDEX IF NOT EXISTS idx_hash_pathid
 ON content_identification(
     content_hash,
-    path_id
+    file_id
 );
 """
 

@@ -8,12 +8,12 @@ class ScanResult:
 
 @dataclass(frozen=True)
 class FingerprintResult:
-    path_id: str
+    file_id: str
     path: str
     fingerprint: bytes
 
 
 @dataclass(frozen=True)
 class HashRequest:
-    path_id: str
+    file_id: str
     path: str

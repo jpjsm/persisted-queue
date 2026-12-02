@@ -201,7 +201,7 @@ Logic:
 
 ```sql
 SELECT
-    path_id,
+    file_id,
     path
 FROM content_identification
 WHERE
