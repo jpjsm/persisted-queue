@@ -33,3 +33,9 @@ PersistedQueue favors:
 - composition over inheritance
 
 Every design decision should support these principles.
+
+### Building and Validation
+
+For instructions on building, inspecting, installing, and
+validating PersistedQueue distributions, see the
+[Build and Validation Guide](docs/en/BUILD-AND-VALIDATION

@@ -1,0 +1,38 @@
+[build-system]
+requires = ["setuptools>=77", "wheel"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "persistedqueue"
+version = "0.1.0"
+description = "A small, durable SQLite-backed message bus for independent worker groups on one computer."
+readme = "README.md"
+requires-python = ">=3.12"
+dependencies = []
+license = "MIT"
+license-files = ["LICENSE"]
+authors = [
+    { name = "JP JOFRE SOFTWARE DEVELOPMENT AND CONSULTING LLC" },
+]
+keywords = ["sqlite", "queue", "message-bus", "persistence", "workers"]
+classifiers = [
+    "Development Status :: 3 - Alpha",
+    "Intended Audience :: Developers",
+    "Programming Language :: Python :: 3",
+    "Programming Language :: Python :: 3 :: Only",
+    "Programming Language :: Python :: 3.12",
+    "Topic :: Software Development :: Libraries :: Python Modules",
+]
+
+[project.urls]
+Homepage = "https://github.com/katedra-software/persisted-queue"
+Repository = "https://github.com/katedra-software/persisted-queue"
+Issues = "https://github.com/katedra-software/persisted-queue/issues"
+
+[tool.setuptools]
+package-dir = {"" = "src"}
+include-package-data = false
+
+[tool.setuptools.packages.find]
+where = ["src"]
+include = ["persistedqueue*"]
