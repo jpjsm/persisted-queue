@@ -1,48 +1,57 @@
-from pathlib import Path
-import sqlite3
-
-SCHEMA = """
-CREATE TABLE IF NOT EXISTS content_identification
-(
-    file_id TEXT PRIMARY KEY,
-    path TEXT NOT NULL,
-    fingerprint BLOB NOT NULL,
-    content_hash BLOB
-);
-
-CREATE INDEX IF NOT EXISTS idx_fingerprint_pathid
-ON content_identification(
-    fingerprint,
-    file_id
-);
-
-CREATE INDEX IF NOT EXISTS idx_hash_pathid
-ON content_identification(
-    content_hash,
-    file_id
-);
+"""
+Bootstrap the PersistedQueue infrastructure
+for the duplicate_finder example.
 """
 
+from pathlib import Path
 
-def bootstrap_database(database_path: str) -> None:
-    connection = sqlite3.connect(database_path)
+from persistedqueue import MessageBus, Queue
+from persistedqueue.exceptions import QueueAlreadyExistsError
 
+SCAN_QUEUE = "scan"
+HASH_QUEUE = "hash"
+
+
+def ensure_queue(
+    bus: MessageBus,
+    name: str,
+    *,
+    max_retries: int = 3,
+    claim_timeout: int = 300,
+) -> Queue:
+    """
+    Return an existing queue or create it if necessary.
+    """
     try:
-        connection.executescript(SCHEMA)
-        connection.commit()
-    finally:
-        connection.close()
-
-
-def bootstrap_queue(queue_path: str) -> None:
-    Path(queue_path).mkdir(parents=True, exist_ok=True)
+        return bus.create_queue(
+            name,
+            max_retries=max_retries,
+            claim_timeout=claim_timeout,
+        )
+    except QueueAlreadyExistsError:
+        return bus.get_queue(name)
 
 
 def bootstrap(
-    database_path: str,
-    hash_queue_path: str,
-    duplicate_queue_path: str,
-) -> None:
-    bootstrap_database(database_path)
-    bootstrap_queue(hash_queue_path)
-    bootstrap_queue(duplicate_queue_path)
+    database_path: str | Path,
+) -> tuple[MessageBus, Queue, Queue]:
+    """
+    Initialize the message bus and ensure both
+    pipeline queues exist.
+
+    Returns:
+        (bus, scan_queue, hash_queue)
+
+    The caller owns the MessageBus lifecycle.
+    """
+    bus = MessageBus(database_path)
+
+    try:
+        scan_queue = ensure_queue(bus, SCAN_QUEUE)
+        hash_queue = ensure_queue(bus, HASH_QUEUE)
+
+        return bus, scan_queue, hash_queue
+
+    except Exception:
+        bus.close()
+        raise

@@ -53,14 +53,13 @@ def file_fingerprint(path: str | Path) -> str:
     with open(path, "rb") as f:
         size = f.seek(0, 2)
         h = blake3()
-        h.update(int_to_bytes(size))
 
         if size <= FULL_HASH_THRESHOLD:
             f.seek(0)
-            buffer = bytearray(size)
-            f.readinto(buffer)
-            h.update(buffer)
+            h.update(f.read())
         else:
+            h.update(int_to_bytes(size))
+
             middle_offset = (size - SAMPLE_SIZE) // 2
             last_offset = size - SAMPLE_SIZE
 

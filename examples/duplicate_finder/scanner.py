@@ -1,35 +1,45 @@
+"""Coordinate concurrent filesystem scanners for the duplicate_finder demo.
+
+The caller supplies a posting queue and filesystem roots. Each root is
+processed by one scanner task; at most DEFAULT_SCANNER_TEAM_SIZE tasks run
+concurrently unless the caller specifies another team size.
+"""
+
+from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
-from collections.abc import Iterable, Iterator
+import pickle
+from collections.abc import Iterable
 
-from duplicate_finder.contracts import ScanResult
+from persistedqueue import Queue
+
+from .scanner_worker import scan_worker
 
 
-def discover_files(
-    roots: Iterable[str | Path],
-) -> Iterator[Path]:
+DEFAULT_SCANNER_TEAM_SIZE = 2
+
+
+def scan_folders(
+    queue: Queue,
+    folders: Iterable[str | Path],
+    team_size: int = DEFAULT_SCANNER_TEAM_SIZE,
+) -> list[int]:
+    """Scan independent roots and post serialized ScanResult messages.
+
+    Returns posted-message counts in the same order as the input folders.
+    Scanning a root again intentionally posts its paths again; knowledge
+    deduplication belongs to the fingerprint stage, not the scanner.
     """
-    Recursively discover all files beneath the provided roots.
-    """
+    if not isinstance(team_size, int) or isinstance(team_size, bool) or team_size < 1:
+        raise ValueError("team_size must be a positive integer")
 
-    for root in roots:
-        root = Path(root)
+    roots = list(folders)
+    if not roots:
+        return []
 
-        if not root.exists():
-            continue
-
-        for path in root.rglob("*"):
-            if path.is_file():
-                yield path
-
-
-def scan_files(
-    roots: Iterable[str | Path],
-) -> Iterator[ScanResult]:
-    """
-    Generate ScanResult objects for discovered files.
-    """
-
-    for path in discover_files(roots):
-        yield ScanResult(
-            path=str(path),
+    with ThreadPoolExecutor(max_workers=min(len(roots), team_size)) as executor:
+        return list(
+            executor.map(
+                lambda root: scan_worker(root, queue, serialize=pickle.dumps),
+                roots,
+            )
         )
