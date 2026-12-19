@@ -8,7 +8,7 @@ PersistedQueue helps components of a Python application exchange messages withou
 
 ## Installation
 
-Requires **Python 3.12 or newer**. Version 0.1.0 has been tested with Python 3.12; compatibility with newer versions is not yet independently verified.
+Requires **Python 3.12 or newer**. The library has been tested with Python 3.12; compatibility with newer versions is not yet independently verified.
 
 ```console
 pip install persistedqueue
@@ -18,7 +18,7 @@ PersistedQueue has **no third-party runtime dependencies**. SQLite support comes
 
 ## Quick start
 
-The following example exercises the published 0.1.0 API. Save it as `quickstart.py` and run `python quickstart.py`:
+The following example demonstrates the public PersistedQueue API. Save it as `quickstart.py` and run `python quickstart.py`:
 
 ```python
 from persistedqueue import MessageBus
